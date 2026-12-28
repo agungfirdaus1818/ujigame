@@ -71,8 +71,20 @@ impl Default for SurvivalStats {
 #[derive(Component)] struct BuiltObject;
 
 fn save_path() -> PathBuf {
-    // On Android the process working directory is inside the app sandbox; on desktop it is the project directory.
-    std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")).join(SAVE_FILE)
+    // NativeActivity provides the app-private files directory. Android does not
+    // guarantee a useful or writable process working directory.
+    #[cfg(target_os = "android")]
+    if let Some(path) = bevy::android::ANDROID_APP
+        .get()
+        .and_then(|app| app.internal_data_path())
+    {
+        return path.join(SAVE_FILE);
+    }
+
+    // Desktop fallback.
+    std::env::current_dir()
+        .unwrap_or_else(|_| PathBuf::from("."))
+        .join(SAVE_FILE)
 }
 fn load_game(mut stats: ResMut<SurvivalStats>, mut message: ResMut<GameMessage>) {
     if let Ok(raw) = fs::read_to_string(save_path()) {
@@ -173,5 +185,5 @@ fn handle_actions(keys:Res<ButtonInput<KeyCode>>,touches:Res<Touches>,windows:Qu
         5=>save_game(&s,&mut message),_=>{}
     }
 }
-fn autosave_tick(time:Res<Time>,mut timer:Local<f32>,s:Res<SurvivalStats>,mut msg:ResMut<GameMessage>){*timer+=time.delta_secs();if *timer>=60.0{*timer=0.0;if let Ok(raw)=serde_json::to_string_pretty(&*s){let _=fs::write(save_path(),raw);msg.0="Autosaved.".into();}}}
+fn autosave_tick(time:Res<Time>,mut timer:Local<f32>,s:Res<SurvivalStats>,mut msg:ResMut<GameMessage>){*timer+=time.delta_secs();if *timer>=60.0{*timer=0.0;let result=serde_json::to_string_pretty(&*s).map_err(|e|e.to_string()).and_then(|raw|fs::write(save_path(),raw).map_err(|e|e.to_string()));msg.0=if result.is_ok(){"Autosaved.".into()}else{"Autosave failed: storage is unavailable.".into()};}}
 fn update_hud(s:Res<SurvivalStats>,msg:Res<GameMessage>,mut hud:Query<&mut Text,With<Hud>>){if !s.is_changed()&&!msg.is_changed(){return}let Ok(mut t)=hud.single_mut()else{return};t.0=format!("WILD FRONTIER — OFFLINE SURVIVAL\nMove: left joystick | Drag right side: camera\nE Harvest | C Craft campfire | B Build shelter | F Eat | G Drink | F5 Save\nHealth {:.0} | Hunger {:.0} | Thirst {:.0}\nWood {} | Stone {} | Berries {} | Water {} | Campfires {} | Shelters {}\n{}\nTouch: right-bottom action zones (Harvest / Craft / Build / Eat / Drink / Save)",s.health,s.hunger,s.thirst,s.wood,s.stone,s.berries,s.water,s.campfires,s.shelters,msg.0);}
