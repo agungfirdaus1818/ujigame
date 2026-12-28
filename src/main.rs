@@ -59,7 +59,7 @@ impl Default for SurvivalStats {
 }
 
 #[derive(Resource, Default)] struct GameMessage(String);
-#[derive(Resource, Default)] struct CameraDrag { last: Option<Vec2> }
+#[derive(Resource, Default)] struct CameraDrag { last: Option<Vec2>, yaw: f32 }
 #[derive(Resource, Default)] struct PlayerMotion(bool);
 #[derive(Component)] struct Player;
 #[derive(Component)] struct FollowCamera;
@@ -164,8 +164,11 @@ fn player_movement(time:Res<Time>,keys:Res<ButtonInput<KeyCode>>,touches:Res<Tou
 fn camera_control(time:Res<Time>,touches:Res<Touches>,windows:Query<&Window,With<PrimaryWindow>>,player:Query<&Transform,With<Player>>,mut camera:Query<&mut Transform,With<FollowCamera>>,mut drag:ResMut<CameraDrag>){
     let ww=windows.single().map(|w|w.width()).unwrap_or(1280.0);
     let Ok(p)=player.single() else{return}; let Ok(mut c)=camera.single_mut() else{return};
-    if let Some(touch)=touches.iter().find(|v|v.position().x>ww*0.48){let pos=touch.position();if let Some(last)=drag.last{let dx=pos.x-last.x;c.rotate_around(p.translation,Quat::from_rotation_y(-dx*0.004));}drag.last=Some(pos);}else{drag.last=None;}
-    let desired=p.translation+Vec3::new(0.0,7.0,10.0); c.translation=c.translation.lerp(desired,1.0-(-4.0*time.delta_secs()).exp());c.look_at(p.translation+Vec3::Y*0.7,Vec3::Y);
+    if let Some(touch)=touches.iter().find(|v|v.position().x>ww*0.48){let pos=touch.position();if let Some(last)=drag.last{let dx=pos.x-last.x;drag.yaw-=dx*0.004;}drag.last=Some(pos);}else{drag.last=None;}
+    // Keep the accumulated touch yaw when calculating the follow-camera offset.
+    // Previously rotate_around() was immediately overwritten by the fixed offset below.
+    let offset=Quat::from_rotation_y(drag.yaw)*Vec3::new(0.0,7.0,10.0);
+    let desired=p.translation+offset; c.translation=c.translation.lerp(desired,1.0-(-4.0*time.delta_secs()).exp());c.look_at(p.translation+Vec3::Y*0.7,Vec3::Y);
 }
 fn animate_character(time:Res<Time>,player:Query<&Transform,With<Player>>,motion:Res<PlayerMotion>,mut parts:Query<(&CharacterPart,&mut Transform)>){let Ok(p)=player.single()else{return};let moving=motion.0;let swing=(time.elapsed_secs()*8.0).sin()*0.55;for(part,mut t)in &mut parts{let off=match part.kind{PartKind::Head=>Vec3::new(0.0,0.95,0.0),PartKind::ArmL=>Vec3::new(-0.55,0.25,0.0),PartKind::ArmR=>Vec3::new(0.55,0.25,0.0),PartKind::LegL=>Vec3::new(-0.22,-0.65,0.0),PartKind::LegR=>Vec3::new(0.22,-0.65,0.0)};let angle=if moving{match part.kind{PartKind::ArmL|PartKind::LegR=>swing,PartKind::ArmR|PartKind::LegL=>-swing,_=>0.0}}else{0.0};t.translation=p.translation+ p.rotation*off;t.rotation=p.rotation*Quat::from_rotation_x(angle);}}
 fn survival_tick(time:Res<Time>,mut s:ResMut<SurvivalStats>){let dt=time.delta_secs();s.hunger=(s.hunger-dt*0.10).max(0.0);s.thirst=(s.thirst-dt*0.16).max(0.0);if s.hunger<=0.0||s.thirst<=0.0{s.health=(s.health-dt*1.0).max(0.0);}}
