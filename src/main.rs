@@ -7,7 +7,8 @@ const HARVEST_RANGE: f32 = 3.0;
 const ISLAND_LIMIT: f32 = 24.0;
 const SAVE_FILE: &str = "wild_frontier_save.json";
 
-fn main() {
+#[cfg_attr(target_os = "android", bevy_main)]
+pub fn main() {
     let mut app = App::new();
     app.insert_resource(ClearColor(Color::srgb(0.48, 0.72, 0.82)))
         .insert_resource(SurvivalStats::default())
@@ -95,7 +96,7 @@ fn setup_world(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    commands.spawn((DirectionalLight { illuminance: 13_000.0, shadow_maps_enabled: true, ..default() },
+    commands.spawn((DirectionalLight { illuminance: 13_000.0, #[cfg(not(target_os = "android"))] shadow_maps_enabled: true, ..default() },
         Transform::from_xyz(-8.0, 14.0, 7.0).looking_at(Vec3::ZERO, Vec3::Y)));
     spawn_box(&mut commands, &mut meshes, &mut materials, Vec3::new(0.0,-1.1,0.0), Vec3::new(150.0,1.0,150.0), Color::srgb(0.10,0.48,0.68));
     spawn_box(&mut commands, &mut meshes, &mut materials, Vec3::new(0.0,-0.15,0.0), Vec3::new(58.0,2.0,58.0), Color::srgb(0.86,0.75,0.48));
@@ -133,7 +134,7 @@ fn setup_world(
         let mesh = if matches!(kind,PartKind::Head) { meshes.add(Sphere::new(0.42)) } else { meshes.add(Cuboid::new(1.0,1.0,1.0)) };
         commands.spawn((CharacterPart{kind},Mesh3d(mesh),MeshMaterial3d(mat),Transform::from_translation(player_pos+offset).with_scale(scale)));
     }
-    commands.spawn((Camera3d::default(),Transform::from_xyz(0.0,8.0,15.0).looking_at(player_pos,Vec3::Y),FollowCamera));
+    commands.spawn((Camera3d::default(),Transform::from_xyz(0.0,8.0,15.0).looking_at(player_pos,Vec3::Y),FollowCamera, #[cfg(target_os = "android")] Msaa::Off));
     commands.spawn((Text::new("WILD FRONTIER — OFFLINE SURVIVAL\nMove: left-side virtual joystick | Drag right side: camera\nHARVEST • CRAFT • BUILD • EAT • DRINK • SAVE\nHealth 100 | Hunger 100 | Thirst 100 | Wood 0 | Stone 0\nTouch zones: lower-right buttons"),TextFont{font_size:FontSize::Px(18.0),..default()},TextColor(Color::srgb(0.08,0.10,0.08)),Node{position_type:PositionType::Absolute,top:Val::Px(14.0),left:Val::Px(14.0),..default()},Hud));
 }
 fn spawn_box(commands:&mut Commands,meshes:&mut Assets<Mesh>,materials:&mut Assets<StandardMaterial>,pos:Vec3,size:Vec3,color:Color){commands.spawn((Mesh3d(meshes.add(Cuboid::new(size.x,size.y,size.z))),MeshMaterial3d(materials.add(color)),Transform::from_translation(pos)));}
