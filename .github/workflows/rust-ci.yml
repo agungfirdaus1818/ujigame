@@ -12,11 +12,15 @@ permissions:
 
 jobs:
   check:
-    name: Compile Rust source
+    name: Format and compile Rust source
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
       - uses: Swatinem/rust-cache@v2
+      - name: Format source
+        run: cargo fmt --all
       - name: Compile check
         run: cargo check
