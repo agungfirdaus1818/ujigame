@@ -1,0 +1,68 @@
+name: Build Arena Legends APK
+
+on:
+  push:
+    paths:
+      - "arena_legends_mvp.zip"
+      - ".github/workflows/build-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract project sources
+        run: |
+          test -f arena_legends_mvp.zip
+          rm -rf arena_legends
+          unzip -q arena_legends_mvp.zip
+          test -d arena_legends
+          cp -a arena_legends/. .
+          rm -rf arena_legends
+          # Fix a return-type typo in the supplied MVP source.
+          sed -i "s/fn weapon_name(c:usize)->'static str/fn weapon_name(c:usize)->\&'static str/" src/main.rs
+          test -f Cargo.toml
+          test -d assets
+
+      - name: Commit extracted project files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Cargo.toml README.md src assets .gitignore
+          if ! git diff --cached --quiet; then
+            git commit -m "Add extracted Arena Legends game source and assets"
+            git push
+          fi
+
+      - name: Install Rust Android target
+        run: |
+          rustup target add aarch64-linux-android
+
+      - name: Set up Android SDK and NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK
+        run: |
+          sdkmanager "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_PATH"
+
+      - name: Install cargo-apk
+        run: cargo install cargo-apk --locked
+
+      - name: Build release APK
+        run: cargo apk build --release --target aarch64-linux-android
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: arena-legends-android-apk
+          path: target/**/*.apk
+          if-no-files-found: error
+          retention-days: 14
