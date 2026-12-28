@@ -5,8 +5,11 @@ edition = "2024"
 description = "Offline stylized low-poly island survival game"
 license = "MIT OR Apache-2.0"
 
+[lib]
+crate-type = ["cdylib"]
+
 [dependencies]
-bevy = "0.19"
+bevy = { version = "0.19", features = ["android-game-activity"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
