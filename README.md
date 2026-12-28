@@ -60,3 +60,6 @@ The game writes `wild_frontier_save.json` to the process working directory. On d
 - Touch controls are screen-coordinate zones and should be tuned against actual device resolution/orientation.
 - World collision, terrain navigation, sound, inventory UI, and production hand-painted GLB assets remain future work.
 - This is source code, not a tested APK. Compile and test on target devices before release.
+
+
+CI workflow runs formatting and compile checks on pushes to `main`.
