@@ -139,27 +139,29 @@ fn setup_world(
 }
 fn spawn_box(commands:&mut Commands,meshes:&mut Assets<Mesh>,materials:&mut Assets<StandardMaterial>,pos:Vec3,size:Vec3,color:Color){commands.spawn((Mesh3d(meshes.add(Cuboid::new(size.x,size.y,size.z))),MeshMaterial3d(materials.add(color)),Transform::from_translation(pos)));}
 
-fn player_movement(time:Res<Time>,keys:Res<ButtonInput<KeyCode>>,touches:Res<Touches>,mut player:Query<&mut Transform,With<Player>>,mut stats:ResMut<SurvivalStats>,mut motion:ResMut<PlayerMotion>){
+fn player_movement(time:Res<Time>,keys:Res<ButtonInput<KeyCode>>,touches:Res<Touches>,windows:Query<&Window,With<PrimaryWindow>>,mut player:Query<&mut Transform,With<Player>>,mut stats:ResMut<SurvivalStats>,mut motion:ResMut<PlayerMotion>){
+    let (ww,wh)=windows.single().map(|w|(w.width(),w.height())).unwrap_or((1280.0,720.0));
     let Ok(mut t)=player.single_mut() else{return}; let mut d=Vec3::ZERO;
     if keys.pressed(KeyCode::KeyW)||keys.pressed(KeyCode::ArrowUp){d.z-=1.0} if keys.pressed(KeyCode::KeyS)||keys.pressed(KeyCode::ArrowDown){d.z+=1.0}
     if keys.pressed(KeyCode::KeyA)||keys.pressed(KeyCode::ArrowLeft){d.x-=1.0} if keys.pressed(KeyCode::KeyD)||keys.pressed(KeyCode::ArrowRight){d.x+=1.0}
-    if let Some(touch)=touches.iter().find(|v|v.position().x<window_width_hint()*0.48){let center=Vec2::new(window_width_hint()*0.22,window_height_hint()*0.72);let delta=touch.position()-center;d.x+=(delta.x/105.0).clamp(-1.0,1.0);d.z+=(delta.y/105.0).clamp(-1.0,1.0);}
+    if let Some(touch)=touches.iter().find(|v|v.position().x<ww*0.48){let center=Vec2::new(ww*0.22,wh*0.72);let delta=touch.position()-center;d.x+=(delta.x/105.0).clamp(-1.0,1.0);d.z+=(delta.y/105.0).clamp(-1.0,1.0);}
     motion.0=d.length_squared()>0.02; if motion.0{d=d.normalize();t.translation+=d*PLAYER_SPEED*time.delta_secs();t.translation.x=t.translation.x.clamp(-ISLAND_LIMIT,ISLAND_LIMIT);t.translation.z=t.translation.z.clamp(-ISLAND_LIMIT,ISLAND_LIMIT);t.rotation=Quat::from_rotation_y(d.x.atan2(d.z));}
     stats.player_x=t.translation.x;stats.player_z=t.translation.z;
 }
-fn window_width_hint()->f32{1280.0} fn window_height_hint()->f32{720.0}
-fn camera_control(time:Res<Time>,touches:Res<Touches>,player:Query<&Transform,With<Player>>,mut camera:Query<&mut Transform,With<FollowCamera>>,mut drag:ResMut<CameraDrag>){
+fn camera_control(time:Res<Time>,touches:Res<Touches>,windows:Query<&Window,With<PrimaryWindow>>,player:Query<&Transform,With<Player>>,mut camera:Query<&mut Transform,With<FollowCamera>>,mut drag:ResMut<CameraDrag>){
+    let ww=windows.single().map(|w|w.width()).unwrap_or(1280.0);
     let Ok(p)=player.single() else{return}; let Ok(mut c)=camera.single_mut() else{return};
-    if let Some(touch)=touches.iter().find(|v|v.position().x>window_width_hint()*0.48){let pos=touch.position();if let Some(last)=drag.last{let dx=pos.x-last.x;c.rotate_around(p.translation,Quat::from_rotation_y(-dx*0.004));}drag.last=Some(pos);}else{drag.last=None;}
+    if let Some(touch)=touches.iter().find(|v|v.position().x>ww*0.48){let pos=touch.position();if let Some(last)=drag.last{let dx=pos.x-last.x;c.rotate_around(p.translation,Quat::from_rotation_y(-dx*0.004));}drag.last=Some(pos);}else{drag.last=None;}
     let desired=p.translation+Vec3::new(0.0,7.0,10.0); c.translation=c.translation.lerp(desired,1.0-(-4.0*time.delta_secs()).exp());c.look_at(p.translation+Vec3::Y*0.7,Vec3::Y);
 }
 fn animate_character(time:Res<Time>,player:Query<&Transform,With<Player>>,motion:Res<PlayerMotion>,mut parts:Query<(&CharacterPart,&mut Transform)>){let Ok(p)=player.single()else{return};let moving=motion.0;let swing=(time.elapsed_secs()*8.0).sin()*0.55;for(part,mut t)in &mut parts{let off=match part.kind{PartKind::Head=>Vec3::new(0.0,0.95,0.0),PartKind::ArmL=>Vec3::new(-0.55,0.25,0.0),PartKind::ArmR=>Vec3::new(0.55,0.25,0.0),PartKind::LegL=>Vec3::new(-0.22,-0.65,0.0),PartKind::LegR=>Vec3::new(0.22,-0.65,0.0)};let angle=if moving{match part.kind{PartKind::ArmL|PartKind::LegR=>swing,PartKind::ArmR|PartKind::LegL=>-swing,_=>0.0}}else{0.0};t.translation=p.translation+ p.rotation*off;t.rotation=p.rotation*Quat::from_rotation_x(angle);}}
 fn survival_tick(time:Res<Time>,mut s:ResMut<SurvivalStats>){let dt=time.delta_secs();s.hunger=(s.hunger-dt*0.10).max(0.0);s.thirst=(s.thirst-dt*0.16).max(0.0);if s.hunger<=0.0||s.thirst<=0.0{s.health=(s.health-dt*1.0).max(0.0);}}
 
-fn handle_actions(keys:Res<ButtonInput<KeyCode>>,touches:Res<Touches>,mut s:ResMut<SurvivalStats>,player:Query<&Transform,With<Player>>,mut nodes:Query<(Entity,&Transform,&mut ResourceNode)>,mut commands:Commands,mut meshes:ResMut<Assets<Mesh>>,mut materials:ResMut<Assets<StandardMaterial>>,mut message:ResMut<GameMessage>){
+fn handle_actions(keys:Res<ButtonInput<KeyCode>>,touches:Res<Touches>,windows:Query<&Window,With<PrimaryWindow>>,mut s:ResMut<SurvivalStats>,player:Query<&Transform,With<Player>>,mut nodes:Query<(Entity,&Transform,&mut ResourceNode)>,mut commands:Commands,mut meshes:ResMut<Assets<Mesh>>,mut materials:ResMut<Assets<StandardMaterial>>,mut message:ResMut<GameMessage>){
+    let (ww,wh)=windows.single().map(|w|(w.width(),w.height())).unwrap_or((1280.0,720.0));
     let mut action=None;
     if keys.just_pressed(KeyCode::KeyE){action=Some(0)} if keys.just_pressed(KeyCode::KeyC){action=Some(1)} if keys.just_pressed(KeyCode::KeyB){action=Some(2)} if keys.just_pressed(KeyCode::KeyF){action=Some(3)} if keys.just_pressed(KeyCode::KeyG){action=Some(4)} if keys.just_pressed(KeyCode::F5){action=Some(5)}
-    if let Some(touch)=touches.iter_just_pressed().find(|v|v.position().x>window_width_hint()*0.55){let pos=touch.position();action=Some(if pos.y>window_height_hint()*0.78{if pos.x<window_width_hint()*0.70{0}else if pos.x<window_width_hint()*0.83{1}else{2}}else if pos.y>window_height_hint()*0.58{if pos.x<window_width_hint()*0.70{3}else if pos.x<window_width_hint()*0.83{4}else{5}}else{0});}
+    if let Some(touch)=touches.iter_just_pressed().find(|v|v.position().x>ww*0.55){let pos=touch.position();action=Some(if pos.y>wh*0.78{if pos.x<ww*0.70{0}else if pos.x<ww*0.83{1}else{2}}else if pos.y>wh*0.58{if pos.x<ww*0.70{3}else if pos.x<ww*0.83{4}else{5}}else{0});}
     let Some(a)=action else{return}; let Ok(p)=player.single()else{return};
     match a{
         0=>{let nearest=nodes.iter_mut().filter(|(_,t,n)|n.amount>0&&t.translation.distance(p.translation)<=HARVEST_RANGE&& !matches!(n.kind,ResourceKind::Water)).min_by(|a,b|a.1.translation.distance(p.translation).total_cmp(&b.1.translation.distance(p.translation))).map(|(e,_,_)|e);if let Some(e)=nearest{if let Ok((_,_,mut n))=nodes.get_mut(e){match n.kind{ResourceKind::Tree=>s.wood+=1,ResourceKind::Rock=>s.stone+=1,ResourceKind::Berry=>s.berries+=1,ResourceKind::Water=>{}}n.amount-=1;if n.amount==0{commands.entity(e).despawn();}message.0="Resource collected.".into();}}else{message.0="No resource nearby. Move closer.".into();}},
