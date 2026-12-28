@@ -1,11 +1,13 @@
 package com.wildfrontier.game;
 
+import android.app.NativeActivity;
+import android.os.Bundle;
 import android.view.View;
-import com.google.androidgamesdk.GameActivity;
 
-public final class MainActivity extends GameActivity {
-    static {
-        System.loadLibrary("wild_frontier");
+public final class MainActivity extends NativeActivity {
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
     }
 
     @Override
