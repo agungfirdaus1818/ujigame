@@ -95,7 +95,7 @@ fn setup_world(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    commands.spawn((DirectionalLight { illuminance: 13_000.0, shadows_enabled: true, ..default() },
+    commands.spawn((DirectionalLight { illuminance: 13_000.0, shadow_maps_enabled: true, ..default() },
         Transform::from_xyz(-8.0, 14.0, 7.0).looking_at(Vec3::ZERO, Vec3::Y)));
     spawn_box(&mut commands, &mut meshes, &mut materials, Vec3::new(0.0,-1.1,0.0), Vec3::new(150.0,1.0,150.0), Color::srgb(0.10,0.48,0.68));
     spawn_box(&mut commands, &mut meshes, &mut materials, Vec3::new(0.0,-0.15,0.0), Vec3::new(58.0,2.0,58.0), Color::srgb(0.86,0.75,0.48));
@@ -134,7 +134,7 @@ fn setup_world(
         commands.spawn((CharacterPart{kind},Mesh3d(mesh),MeshMaterial3d(mat),Transform::from_translation(player_pos+offset).with_scale(scale)));
     }
     commands.spawn((Camera3d::default(),Transform::from_xyz(0.0,8.0,15.0).looking_at(player_pos,Vec3::Y),FollowCamera));
-    commands.spawn((Text::new("WILD FRONTIER — OFFLINE SURVIVAL\nMove: left-side virtual joystick | Drag right side: camera\nHARVEST • CRAFT • BUILD • EAT • DRINK • SAVE\nHealth 100 | Hunger 100 | Thirst 100 | Wood 0 | Stone 0\nTouch zones: lower-right buttons"),TextFont{font_size:18.0,..default()},TextColor(Color::srgb(0.08,0.10,0.08)),Node{position_type:PositionType::Absolute,top:Val::Px(14.0),left:Val::Px(14.0),..default()},Hud));
+    commands.spawn((Text::new("WILD FRONTIER — OFFLINE SURVIVAL\nMove: left-side virtual joystick | Drag right side: camera\nHARVEST • CRAFT • BUILD • EAT • DRINK • SAVE\nHealth 100 | Hunger 100 | Thirst 100 | Wood 0 | Stone 0\nTouch zones: lower-right buttons"),TextFont{font_size:bevy::bevy_text::FontSize::Px(18.0),..default()},TextColor(Color::srgb(0.08,0.10,0.08)),Node{position_type:PositionType::Absolute,top:Val::Px(14.0),left:Val::Px(14.0),..default()},Hud));
 }
 fn spawn_box(commands:&mut Commands,meshes:&mut Assets<Mesh>,materials:&mut Assets<StandardMaterial>,pos:Vec3,size:Vec3,color:Color){commands.spawn((Mesh3d(meshes.add(Cuboid::new(size.x,size.y,size.z))),MeshMaterial3d(materials.add(color)),Transform::from_translation(pos)));}
 
