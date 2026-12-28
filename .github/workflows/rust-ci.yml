@@ -25,6 +25,6 @@ jobs:
           components: rustfmt
       - uses: Swatinem/rust-cache@v2
       - name: Format source
-        run: cargo fmt --all
+        run: cargo fmt --all -- --check
       - name: Compile check
         run: cargo check
